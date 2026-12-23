@@ -1405,36 +1405,98 @@ function applyPickup(type){
 
 /* ============================== WAVES ============================== */
 function waveTarget(n){return Math.round((8+5*n+1.15*n*n)*diff.budget);}
-function composeWave(n){
-  const target=waveTarget(n),q=[];
-  const bossWave=n%5===0;
-  const W2=[['drone',10],['swarmling',8]];
-  if(!bossWave){
-    if(n>=2)W2.push(['weaver',7]);
-    if(n>=3)W2.push(['dart',6]);
-    if(n>=4)W2.push(['splitter',5],['kamikaze',4]);
-    if(n>=5)W2.push(['turret',4]);
-    if(n>=6)W2.push(['shield',4],['orbiter',4],['bulwark',3]);
-    if(n>=7)W2.push(['phaser',3]);
-    if(n>=8)W2.push(['sniper',3]);
-    if(n>=9)W2.push(['spinner',3]);
-    if(n>=10)W2.push(['mortar',3]);
-    if(n>=11)W2.push(['leech',3]);
-    if(n>=12)W2.push(['brood',2]);
-    if(n>=14)W2.push(['juggernaut',2]);
-  }else{
-    W2.push(['weaver',5]);
-  }
-  let total=0;for(const w of W2)total+=w[1];
-  const goal=bossWave?Math.round(target*.4):target;
+
+// Only enemies that can be put directly in the spawn queue belong here.
+// Splitter minis and boss adds are created by their parent enemies instead.
+const ENEMY_UNLOCKS={
+  drone:1,swarmling:1,weaver:2,dart:3,splitter:4,kamikaze:4,
+  turret:5,shield:6,orbiter:6,bulwark:6,phaser:7,sniper:8,
+  spinner:9,mortar:10,leech:11,brood:12,juggernaut:14
+};
+const WAVE_TYPE_WEIGHTS={
+  drone:10,swarmling:8,weaver:7,dart:6,splitter:5,kamikaze:4,
+  turret:4,shield:4,orbiter:4,bulwark:3,phaser:3,sniper:3,
+  spinner:3,mortar:3,leech:3,brood:2,juggernaut:2
+};
+// Approximate basic-enemy units. This keeps a solo tank or broodmother wave
+// from becoming a huge bullet sponge while preserving the wave's threat budget.
+const WAVE_TYPE_COST={
+  drone:1,weaver:2,dart:2,splitter:6,kamikaze:2,bulwark:8,
+  turret:3,shield:12,orbiter:3,phaser:3,sniper:3,spinner:4,
+  mortar:4,leech:2,brood:30,juggernaut:18
+};
+const WAVE_FOCUSES=[
+  {id:'swarm',name:'SWARM',types:['drone','swarmling']},
+  {id:'weavers',name:'WEAVERS',types:['weaver','orbiter','phaser']},
+  {id:'hunters',name:'HUNTERS',types:['dart','kamikaze','leech']},
+  {id:'splitters',name:'SPLITTERS',types:['splitter','brood']},
+  {id:'ranged',name:'RANGED',types:['turret','sniper','mortar']},
+  {id:'armor',name:'ARMOR',types:['bulwark','shield','juggernaut']},
+  {id:'spinners',name:'SPINNERS',types:['spinner','orbiter','phaser']}
+];
+const FOCUSED_WAVE_CHANCE=.16;
+const FOCUSED_WAVE_PITY=6;
+const waveDirector={previousFocus:null,wavesSinceFocused:0,focus:'',focused:false,theme:null,types:[]};
+
+function waveUnitCost(type,n){
+  return type==='swarmling'?5+Math.min(7,Math.floor(n/2)):(WAVE_TYPE_COST[type]||1);
+}
+function focusTypes(focus,n){
+  return focus.types.filter(type=>ENEMY_UNLOCKS[type]<=n);
+}
+function chooseWaveFocus(n){
+  const available=WAVE_FOCUSES.filter(focus=>focusTypes(focus,n).length>0);
+  const pool=available.filter(focus=>focus.id!==waveDirector.previousFocus);
+  const focus=pick(pool.length?pool:available);
+  waveDirector.previousFocus=focus.id;
+  return focus;
+}
+function buildWaveQueue(W2,goal,n,seedTypes,costed=true){
+  const q=[];
   let units=0,guard=0;
-  while(units<goal&&guard++<4000){
-    let r=Math.random()*total,t='drone';
-    for(const w of W2){r-=w[1];if(r<=0){t=w[0];break;}}
-    q.push(t);
-    units+=t==='swarmling'?(5+Math.min(7,Math.floor(n/2))):1;
+  const total=W2.reduce((sum,w)=>sum+w[1],0);
+  const unitCost=type=>costed?waveUnitCost(type,n):(type==='swarmling'?5+Math.min(7,Math.floor(n/2)):1);
+  const add=type=>{q.push(type);units+=unitCost(type);};
+  // Seed every selected type so a duo wave really contains both types.
+  for(const type of seedTypes)add(type);
+  while(units<goal&&guard++<Math.max(4000,goal*4)){
+    let r=Math.random()*total,type=W2[0][0];
+    for(const w of W2){r-=w[1];if(r<=0){type=w[0];break;}}
+    add(type);
   }
-  return shuffle(q);
+  return q;
+}
+function composeWave(n){
+  const target=waveTarget(n),bossWave=n%5===0;
+  if(bossWave){
+    // Bosses keep their original support pool and unit accounting.
+    const W2=[['drone',10],['swarmling',8],['weaver',5]];
+    waveDirector.focus='BOSS ESCORT';waveDirector.focused=false;
+    waveDirector.theme=null;waveDirector.types=['drone','swarmling','weaver'];
+    return shuffle(buildWaveQueue(W2,Math.round(target*.4),n,[],false));
+  }
+
+  const theme=chooseWaveFocus(n);
+  waveDirector.theme=theme.id;
+  waveDirector.wavesSinceFocused++;
+  const focused=waveDirector.wavesSinceFocused>=FOCUSED_WAVE_PITY||Math.random()<FOCUSED_WAVE_CHANCE;
+  if(focused)waveDirector.wavesSinceFocused=0;
+
+  let types=focusTypes(theme,n);
+  if(focused){
+    const count=Math.min(types.length,Math.random()<.5?1:2);
+    types=shuffle(types.slice()).slice(0,count);
+  }else if(Math.random()<.28){
+    // A rare wildcard keeps themed waves from becoming perfectly repetitive.
+    const extras=Object.keys(ENEMY_UNLOCKS).filter(type=>ENEMY_UNLOCKS[type]<=n&&!types.includes(type));
+    if(extras.length)types.push(pick(extras));
+  }
+
+  const W2=types.map(type=>[type,focused?1:(WAVE_TYPE_WEIGHTS[type]||1)]);
+  waveDirector.focus=focused?types.map(type=>type.toUpperCase()).join(' + '):theme.name;
+  waveDirector.focused=focused;
+  waveDirector.types=types.slice();
+  return shuffle(buildWaveQueue(W2,target,n,types));
 }
 
 /* ============================== SPAWN DIRECTOR ============================== */
@@ -1466,7 +1528,7 @@ function beginSpawnPattern(){
     s.pincerOffsetA=Math.random();s.pincerOffsetB=Math.random();
   }
   el.spawnPattern.textContent='SPAWN PATTERN // '+spawnPattern.name;
-  el.spawnPattern.title='Current enemy spawn formation';
+  el.spawnPattern.title='Enemy focus: '+waveDirector.focus+' · Current enemy spawn formation';
 }
 function edgeSideAt(x,y){
   const m=SPAWN_MARGIN;
@@ -1555,8 +1617,8 @@ function startWave(n){
   grid.impulse(W/2,H/2,420,180);
   surge=n>=3&&Math.random()<.18;
   const bossWave=n%5===0;
-  beginSpawnPattern();
   spawnQ=composeWave(n);
+  beginSpawnPattern();
   burstN=0;spawnT=.4;
   if(bossWave){
     bossIdx=n/5;
@@ -1565,7 +1627,8 @@ function startWave(n){
     showBanner('⚠ '+BOSS_NAMES[bt]+' MK.'+bossIdx,'DESTROY THE CORE'+(surge?' — SWARM SURGE ×2':''),'danger');
     S.alarm();setIntensity(2);
   }else{
-    showBanner('WAVE '+pad2(n),surge?'SWARM SURGE — DOUBLE SCORE':waveName(n),surge?'gold':'');
+    const sub=(surge?'SWARM SURGE — DOUBLE SCORE':waveName(n))+' · '+waveDirector.focus;
+    showBanner('WAVE '+pad2(n),sub,surge?'gold':'');
     S.wave();setIntensity(n>=5?2:1);
   }
   el.waveNum.textContent='WAVE '+pad2(n);
@@ -1786,6 +1849,7 @@ function resetWorld(){
   EH.clear();BH.clear();
   bossRef=null;el.bossBar.hidden=true;
   spawnPattern=null;spawnPatternState={};spawnCursor=0;spawnBatch=0;
+  Object.assign(waveDirector,{previousFocus:null,wavesSinceFocused:0,focus:'',focused:false,theme:null,types:[]});
   el.spawnPattern.textContent='SPAWN · STANDBY';
   moveStick=null;aimStick=null;mouseDown=false;
   shakeMag=0;zoomKick=0;flashA=0;cineT=0;cine=1;slowF=1;
