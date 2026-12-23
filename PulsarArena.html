@@ -588,7 +588,7 @@ function shapePath(g,type,r){
   switch(type){
     case 'drone':case 'leech':poly(g,4,r,0);break;
     case 'swarmling':poly(g,3,r,0);break;
-    case 'weaver':case 'shield':poly(g,4,r,Math.PI/4);break;
+    case 'weaver':case 'shield':case 'shieldBroken':poly(g,4,r,Math.PI/4);break;
     case 'dart':g.beginPath();g.moveTo(r*1.35,0);g.lineTo(-r*.8,r*.78);g.lineTo(-r*.35,0);g.lineTo(-r*.8,-r*.78);g.closePath();break;
     case 'kamikaze':case 'juggernaut':poly(g,3,r,0);break;
     case 'splitter':case 'mini':case 'phaser':case 'brood':case 'hydraling':poly(g,6,r);break;
@@ -632,7 +632,7 @@ const ETYPES={
   kamikaze:{r:9,hp:2,speed:200,score:30,color:C.orange},
   bulwark:{r:20,hp:9,speed:56,score:60,color:C.cyan},
   turret:{r:11,hp:3,speed:92,score:35,color:C.red},
-  shield:{r:11,hp:4,speed:105,score:40,color:C.blue},
+  shield:{r:11,hp:4,shieldHp:60,speed:105,score:40,color:C.blue},
   orbiter:{r:9,hp:3,speed:150,score:35,color:C.lime},
   phaser:{r:9,hp:3,speed:120,score:35,color:C.violet},
   sniper:{r:11,hp:3,speed:85,score:45,color:C.blue},
@@ -647,6 +647,7 @@ const ETYPES={
   titan:{r:40,hp:130,speed:20,score:1000,color:C.blue}
 };
 for(const k in ETYPES){const d=ETYPES[k];const s=makeEnemySpr(k,d.r,d.color);d.spr=s.spr;d.white=s.white;}
+ETYPES.shield.brokenSpr=makeEnemySpr('shieldBroken',ETYPES.shield.r,ETYPES.shield.color).spr;
 ETYPES.boss.spr2=makeEnemySpr('boss',44,C.red).spr;
 ETYPES.hydra.spr2=makeEnemySpr('hydra',38,C.magenta).spr;
 ETYPES.titan.spr2=makeEnemySpr('titan',40,C.hot).spr;
@@ -940,7 +941,7 @@ const bossTypeFor=n=>['boss','hydra','titan'][((n/5)-1)%3];
 const heatColor=m=>m>=8?C.magenta:m>=5?C.amber:m>=3?C.lime:C.cyan;
 const TIPS=[
   'Anomaly pacts stack multiplicatively. Two Glass Cannons = ×9 damage.',
-  'Shieldbearers block frontal fire — flank them, bounce shots, or use orbitals.',
+  'Shieldbearers have a heavy shield — break it, flank them, or use orbitals.',
   'Leeches drain your multiplier instead of your hull. Kill them at range.',
   'Kamikazes detonate on death — their blast kills other enemies too. Use it.',
   'Mortar zones telegraph for a full second. Walk out, then punish.',
@@ -998,7 +999,7 @@ function makeEnemy(type,x,y){
   const d=ETYPES[type];
   const scale=(1+Math.min(1.1,wave*.045))*enemyBoost;
   const hpMul=1+wave*.10;
-  const e={id:eid++,type,x,y,vx:0,vy:0,r:d.r,hp:Math.ceil(d.hp*hpMul),maxHp:0,score:d.score,color:d.color,
+  const e={id:eid++,type,x,y,vx:0,vy:0,r:d.r,hp:Math.ceil(d.hp*hpMul),maxHp:0,shieldHp:0,shieldMax:0,score:d.score,color:d.color,
     speed:d.speed*scale*diff.speed,rot:rand(0,TAU),t:rand(0,9),phase:rand(0,TAU),
     spawnT:.35,flash:0,dead:false,elite:false,ds:'aim',st:rand(.3,.6),fireT:rand(.7,1.4),
     atkT:2.2,atk2T:1.8,spawnMinT:5,phT:rand(1.4,2.4),lockA:0,frost:0,bladeCd:0,trailT:0,
@@ -1012,6 +1013,7 @@ function makeEnemy(type,x,y){
   if(!e.elite&&wave>=5&&type!=='boss'&&type!=='hydra'&&type!=='titan'&&type!=='hydraling'&&Math.random()<(surge?.25:.12)){
     e.elite=true;e.hp=e.maxHp=e.hp*3;e.r*=1.3;e.score*=4;e.speed*=.9;
   }
+  if(type==='shield')e.shieldMax=e.shieldHp=Math.ceil(d.shieldHp*hpMul*(e.elite?3:1));
   return e;
 }
 function edgePos(){
@@ -1081,6 +1083,14 @@ function comboKill(){
     ring(P.x,P.y,heatColor(mult),14,420,.5,3);
     S.mult(mult);syncMult();
   }
+}
+function breakEnemyShield(e){
+  e.shieldHp=0;
+  burst(e.x,e.y,C.ice,18,320,.7,2.8);
+  ring(e.x,e.y,C.blue,e.r,420,.5,3);
+  popup(e.x,e.y-e.r-10,'SHIELD BROKEN',C.ice,14);
+  addShake(4);
+  S.shield();
 }
 function hitEnemy(e,dmg,kx,ky,crit,depth){
   if(e.dead||e.spawnT>0)return;
@@ -2174,9 +2184,13 @@ function updateBullets(wdt){
       if(dead||e.dead||e.spawnT>0||b.hit[e.id])return;
       const dx=e.x-b.x,dy=e.y-b.y,rr=e.r+5*b.size;
       if(dx*dx+dy*dy>=rr*rr)return;
-      if(e.type==='shield'&&Math.abs(angDiff(Math.atan2(b.vy,b.vx),e.rot+Math.PI))<1.15){
-        burst(b.x,b.y,'#ffffff',3,140,.3,1.8);
-        S.hit();dead=true;return true;
+      if(e.type==='shield'&&e.shieldHp>0&&Math.abs(angDiff(Math.atan2(b.vy,b.vx),e.rot+Math.PI))<1.15){
+        b.hit[e.id]=1;
+        e.shieldHp=Math.max(0,e.shieldHp-b.dmg);
+        e.flash=.09;
+        burst(b.x,b.y,e.shieldHp>0?'#ffffff':C.ice,e.shieldHp>0?3:10,180,.4,2);
+        if(e.shieldHp<=0)breakEnemyShield(e);else S.hit();
+        dead=true;return true;
       }
       b.hit[e.id]=1;
       if(P.frost>0&&Math.random()<Math.min(.95,.12*P.frost))e.frost=1.2+.15*P.frost;
@@ -2511,7 +2525,7 @@ function render(){
         ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(e.x+Math.cos(e.lockA)*560,e.y+Math.sin(e.lockA)*560);ctx.stroke();
       }
       const isBoss=e.type==='boss'||e.type==='hydra'||e.type==='titan';
-      const s=isBoss&&e.hp/e.maxHp<.33?d.spr2:d.spr;
+      const s=isBoss&&e.hp/e.maxHp<.33?d.spr2:(e.type==='shield'&&e.shieldHp<=0?d.brokenSpr:d.spr);
       let alpha=1;
       if(e.type==='phaser')alpha=.55+.3*Math.sin(e.t*7);
       if(e.type==='kamikaze'){
@@ -2519,6 +2533,16 @@ function render(){
         if(dd<160)alpha=Math.sin(e.t*(14+(160-dd)*.1))>0?1:.5;
       }
       spr(s,e.x+ox,e.y+oy,e.rot,alpha);
+      if(e.type==='shield'&&e.shieldHp>0&&e.shieldHp<e.shieldMax){
+        worldTransform();
+        const ratio=e.shieldHp/e.shieldMax;
+        ctx.globalAlpha=.85;
+        ctx.fillStyle='rgba(4,6,16,.8)';
+        ctx.fillRect(e.x-16,e.y-e.r-13,32,3);
+        ctx.fillStyle=C.blue;
+        ctx.fillRect(e.x-16,e.y-e.r-13,32*ratio,3);
+        ctx.globalAlpha=1;
+      }
       if(e.elite){
         worldTransform();
         ctx.globalAlpha=.85;
