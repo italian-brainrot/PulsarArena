@@ -1,0 +1,5 @@
+# The engine retains its compact, section-oriented layout for easy diffing.
+src/game.js
+# Generated HTML and the page shell are not formatter inputs.
+PulsarArena.html
+src/index.html
