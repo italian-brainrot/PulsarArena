@@ -63,7 +63,7 @@ test('duplicate protocols increase their effects instead of replacing them',()=>
 
 test('anomaly rolls can offer the protocol already installed',()=>{
   const context=load(rollSource+'\nthis.roll=rollAnomaly;',{
-    Math:{random:()=>.6},
+    Math:{random:()=>.55},
     PACTS:[{}],
     WEAPONS:[{id:'rail'},{id:'scat'}],
     BOONS:[{}],
@@ -76,6 +76,23 @@ test('anomaly rolls can offer the protocol already installed',()=>{
   assert.equal(second.type,'WEAPON');
   assert.equal(first.def.id,'rail');
   assert.equal(second.def.id,'rail','the current protocol must remain eligible');
+});
+
+test('weapon protocols are four times rarer while pact rarity is unchanged',()=>{
+  function typeAt(random){
+    const context=load(rollSource+'\nthis.roll=rollAnomaly;',{
+      Math:{random:()=>random},
+      PACTS:[{}],
+      WEAPONS:[{}],
+      BOONS:[{}],
+      pick:a=>a[0]
+    });
+    return context.roll().type;
+  }
+  assert.equal(typeAt(.499),'PACT','stat pacts retain their 50% chance');
+  assert.equal(typeAt(.5),'WEAPON');
+  assert.equal(typeAt(.579),'WEAPON','protocols now occupy an 8% chance');
+  assert.equal(typeAt(.58),'BOON');
 });
 
 test('accepting protocols accumulates stacks and HUD records',()=>{

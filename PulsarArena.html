@@ -1792,7 +1792,8 @@ function rollAnomaly(){
   if(r<.5)return{type:'PACT',def:pick(PACTS)};
   // Protocols are permanent stackable modifiers, not replacements. In
   // particular, do not filter out the protocol already installed in this run.
-  if(r<.82)return{type:'WEAPON',def:pick(WEAPONS)};
+  // Keep pacts at 50% and make protocols four times rarer: 32% becomes 8%.
+  if(r<.58)return{type:'WEAPON',def:pick(WEAPONS)};
   return{type:'BOON',def:pick(BOONS)};
 }
 function openAnomaly(){
