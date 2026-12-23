@@ -257,6 +257,21 @@ body.touch .kb-hint{display:none}
 .pl b i{display:block;transform:rotate(-45deg);font-style:normal}
 .menu-foot{margin-top:24px;color:#6d7fa3;font:600 11.5px 'Rajdhani';letter-spacing:.12em}
 .menu-foot span{display:block;margin-top:6px;color:#46557a}
+.audio-settings{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:16px 0}
+.audio-toggle{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 12px;
+  border:1px solid rgba(140,160,220,.25);border-radius:10px;background:rgba(10,14,32,.6);
+  color:#9fb2d6;font:700 11px 'Orbitron';letter-spacing:.12em;cursor:pointer;
+  transition:border-color .18s,box-shadow .18s,background .18s,color .18s,opacity .18s;
+}
+.audio-toggle svg{width:17px;height:17px;flex:none}
+.audio-toggle .audio-state{font:700 10px 'Rajdhani';letter-spacing:.14em;color:var(--faint)}
+.audio-toggle:hover{border-color:rgba(25,227,255,.55);color:#eaffff}
+.audio-toggle[aria-pressed="true"]{border-color:var(--cyan);color:#eaffff;background:rgba(25,227,255,.1);box-shadow:0 0 18px -6px var(--cyan)}
+.audio-toggle[aria-pressed="true"] .audio-state{color:var(--lime)}
+.audio-toggle[data-audio-toggle="sfx"][aria-pressed="true"]{border-color:var(--magenta);background:rgba(255,46,151,.09);box-shadow:0 0 18px -6px var(--magenta)}
+.audio-toggle[data-audio-toggle="sfx"][aria-pressed="true"] .audio-state{color:var(--magenta)}
+.audio-toggle[aria-pressed="false"]{opacity:.62}
 
 /* ---------- Upgrade cards ---------- */
 .up-panel{width:min(1020px,96vw)}
@@ -401,7 +416,7 @@ body.touch .kb-hint{display:none}
     </div>
     <div class="hud-right">
       <div id="bestBlock"><span class="hud-label">BEST</span><span id="bestVal">0</span></div>
-      <button id="muteBtn" class="icon-btn" aria-label="Mute sound (M)" title="Sound (M)">
+      <button id="muteBtn" class="icon-btn" aria-label="Mute all sound (M)" title="All sound (M)">
         <svg id="icoOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>
         <svg id="icoOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9l6 6"/><path d="M22 9l-6 6"/></svg>
       </button>
@@ -454,10 +469,20 @@ body.touch .kb-hint{display:none}
       <button data-diff="overdrive">OVERDRIVE</button>
     </div>
     <p id="diffDesc"></p>
+    <div class="audio-settings" role="group" aria-label="Audio settings">
+      <button type="button" class="audio-toggle" data-audio-toggle="music" aria-pressed="true" title="Toggle music">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>
+        <span>MUSIC</span><span class="audio-state">ON</span>
+      </button>
+      <button type="button" class="audio-toggle" data-audio-toggle="sfx" aria-pressed="true" title="Toggle gameplay sounds">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>
+        <span>GAMEPLAY SOUNDS</span><span class="audio-state">ON</span>
+      </button>
+    </div>
     <div id="controlsLegend"></div>
     <button id="startBtn" class="btn-primary"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5 19 12 8 19Z"/></svg>INITIATE RUN</button>
     <div id="pickupLegend"></div>
-    <p class="menu-foot">M — SOUND · P — PAUSE · ENTER — LAUNCH<span>v2.0 // THE ENDLESS SWARM</span></p>
+    <p class="menu-foot">M — ALL SOUND · P — PAUSE · ENTER — LAUNCH<span>v2.0 // THE ENDLESS SWARM</span></p>
   </div>
 </div>
 
@@ -502,12 +527,22 @@ body.touch .kb-hint{display:none}
     <h2>PAUSED</h2>
     <p id="pauseStats"></p>
     <div id="pauseMuts"></div>
+    <div class="audio-settings" role="group" aria-label="Audio settings">
+      <button type="button" class="audio-toggle" data-audio-toggle="music" aria-pressed="true" title="Toggle music">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>
+        <span>MUSIC</span><span class="audio-state">ON</span>
+      </button>
+      <button type="button" class="audio-toggle" data-audio-toggle="sfx" aria-pressed="true" title="Toggle gameplay sounds">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>
+        <span>GAMEPLAY SOUNDS</span><span class="audio-state">ON</span>
+      </button>
+    </div>
     <div class="ov-btns">
       <button id="resumeBtn" class="btn-primary">RESUME</button>
       <button id="pauseRestartBtn" class="btn-ghost">RESTART RUN</button>
       <button id="pauseMenuBtn" class="btn-ghost">EXIT TO HANGAR</button>
     </div>
-    <p class="hint"><kbd>P</kbd> / <kbd>ESC</kbd> resume · <kbd>M</kbd> sound</p>
+    <p class="hint"><kbd>P</kbd> / <kbd>ESC</kbd> resume · <kbd>M</kbd> all sound</p>
   </div>
 </div>
 
@@ -559,6 +594,7 @@ const el={
   bossBar:$('bossBar'),bossLabel:$('bossLabel'),bossFill:$('bossFill'),
   bestBlock:$('bestBlock'),bestVal:$('bestVal'),
   muteBtn:$('muteBtn'),icoOn:$('icoOn'),icoOff:$('icoOff'),pauseBtn:$('pauseBtn'),restartBtn:$('restartBtn'),
+  audioToggles:Array.from(document.querySelectorAll('[data-audio-toggle]')),
   mutRow:$('mutRow'),livesRow:$('livesRow'),shieldDot:$('shieldDot'),stabPips:$('stabPips'),
   powerChips:$('powerChips'),bombRow:$('bombRow'),
   bombBtn:$('bombBtn'),bombBtnCount:$('bombBtnCount'),
@@ -788,22 +824,29 @@ class Hash{
 const EH=new Hash(),BH=new Hash();
 
 /* ============================== AUDIO ============================== */
-let AC=null,master=null,sfxG=null,musG=null,delayN=null,noiseBuf=null,muted=LS.get('muted',false);
+let AC=null,master=null,sfxG=null,musG=null,delayN=null,sfxDelayN=null,noiseBuf=null;
+const legacyMuted=LS.get('muted',false);
+let musicOn=LS.get('musicOn',!legacyMuted),sfxOn=LS.get('sfxOn',!legacyMuted);
 let nextT=0,mStep=0,arpIdx=2,intensity=0,lastBoom=0,lastShoot=0,lastGraze=0,lastHit=0,lastZap=0,frameVoices=8;
 const SPB=60/118;
 const mtof=m=>440*Math.pow(2,(m-69)/12);
+function makeDelay(destination){
+  const delay=AC.createDelay(.7);delay.delayTime.value=.29;
+  const feedback=AC.createGain();feedback.gain.value=.34;
+  delay.connect(feedback);feedback.connect(delay);delay.connect(destination);
+  return delay;
+}
 function initAudio(){
   if(AC){if(AC.state==='suspended')AC.resume();return;}
   try{
     AC=new (window.AudioContext||window.webkitAudioContext)();
     const comp=AC.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=6;
-    master=AC.createGain();master.gain.value=muted?0:1;
+    master=AC.createGain();master.gain.value=1;
     master.connect(comp);comp.connect(AC.destination);
-    sfxG=AC.createGain();sfxG.gain.value=.9;sfxG.connect(master);
-    musG=AC.createGain();musG.gain.value=.5;musG.connect(master);
-    delayN=AC.createDelay(.7);delayN.delayTime.value=.29;
-    const fb=AC.createGain();fb.gain.value=.34;
-    delayN.connect(fb);fb.connect(delayN);delayN.connect(musG);
+    sfxG=AC.createGain();sfxG.gain.value=sfxOn ? .9 : 0;sfxG.connect(master);
+    musG=AC.createGain();musG.gain.value=musicOn ? .5 : 0;musG.connect(master);
+    delayN=makeDelay(musG);
+    sfxDelayN=makeDelay(sfxG);
     noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
     const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
     nextT=AC.currentTime+.1;mStep=0;
@@ -812,8 +855,9 @@ function initAudio(){
 }
 function setIntensity(n){intensity=n;}
 function tone(o){
-  if(!AC||muted)return;
-  if(o.dest!==musG){if(frameVoices<=0)return;frameVoices--;}
+  const isMusic=o.dest===musG;
+  if(!AC||(isMusic?!musicOn:!sfxOn))return;
+  if(!isMusic){if(frameVoices<=0)return;frameVoices--;}
   try{
     const t=o.t||AC.currentTime;
     const osc=AC.createOscillator();osc.type=o.type||'sine';
@@ -826,13 +870,14 @@ function tone(o){
     let node=osc;
     if(o.lp){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(o.lp,t);if(o.lp1)f.frequency.exponentialRampToValueAtTime(o.lp1,t+o.dur);osc.connect(f);node=f;}
     node.connect(g);g.connect(o.dest||sfxG);
-    if(o.echo)g.connect(delayN);
+    if(o.echo)g.connect(isMusic?delayN:sfxDelayN);
     osc.start(t);osc.stop(t+o.dur+.08);
   }catch(e){}
 }
 function noise(o){
-  if(!AC||muted)return;
-  if(o.dest!==musG){if(frameVoices<=0)return;frameVoices--;}
+  const isMusic=o.dest===musG;
+  if(!AC||(isMusic?!musicOn:!sfxOn))return;
+  if(!isMusic){if(frameVoices<=0)return;frameVoices--;}
   try{
     const t=o.t||AC.currentTime;
     const src=AC.createBufferSource();src.buffer=noiseBuf;
@@ -848,11 +893,11 @@ function noise(o){
   }catch(e){}
 }
 const S={
-  shoot(){if(!AC||muted)return;if(AC.currentTime-lastShoot<.05)return;lastShoot=AC.currentTime;tone({type:'square',f0:720*rand(.95,1.06),f1:380,dur:.06,vol:.06});},
-  hit(){if(!AC||muted)return;if(AC.currentTime-lastHit<.05)return;lastHit=AC.currentTime;noise({ft:'highpass',f0:2600,dur:.04,vol:.05});},
-  boom(sz){if(!AC||muted)return;if(AC.currentTime-lastBoom<.07)return;lastBoom=AC.currentTime;sz=sz||1;noise({f0:1900,f1:220,dur:.26+.16*sz,vol:.18+.1*sz});tone({type:'sine',f0:150,f1:45,dur:.22,vol:.2*sz});},
-  zap(){if(!AC||muted)return;if(AC.currentTime-lastZap<.08)return;lastZap=AC.currentTime;tone({type:'sawtooth',f0:1400,f1:260,dur:.07,vol:.08,lp:3000});},
-  graze(){if(!AC||muted)return;if(AC.currentTime-lastGraze<.08)return;lastGraze=AC.currentTime;tone({type:'triangle',f0:1500,f1:1900,dur:.05,vol:.06});},
+  shoot(){if(!AC||!sfxOn)return;if(AC.currentTime-lastShoot<.05)return;lastShoot=AC.currentTime;tone({type:'square',f0:720*rand(.95,1.06),f1:380,dur:.06,vol:.06});},
+  hit(){if(!AC||!sfxOn)return;if(AC.currentTime-lastHit<.05)return;lastHit=AC.currentTime;noise({ft:'highpass',f0:2600,dur:.04,vol:.05});},
+  boom(sz){if(!AC||!sfxOn)return;if(AC.currentTime-lastBoom<.07)return;lastBoom=AC.currentTime;sz=sz||1;noise({f0:1900,f1:220,dur:.26+.16*sz,vol:.18+.1*sz});tone({type:'sine',f0:150,f1:45,dur:.22,vol:.2*sz});},
+  zap(){if(!AC||!sfxOn)return;if(AC.currentTime-lastZap<.08)return;lastZap=AC.currentTime;tone({type:'sawtooth',f0:1400,f1:260,dur:.07,vol:.08,lp:3000});},
+  graze(){if(!AC||!sfxOn)return;if(AC.currentTime-lastGraze<.08)return;lastGraze=AC.currentTime;tone({type:'triangle',f0:1500,f1:1900,dur:.05,vol:.06});},
   drain(){tone({type:'sawtooth',f0:600,f1:140,dur:.25,vol:.16,lp:1200});},
   pickup(){if(!AC)return;const t=AC.currentTime;tone({type:'triangle',f0:660,dur:.09,vol:.15,t});tone({type:'triangle',f0:990,dur:.13,vol:.15,t:t+.07});},
   mult(m){if(!AC)return;const t=AC.currentTime,f=330*Math.pow(1.12,m);tone({type:'triangle',f0:f,dur:.14,vol:.17,t});tone({type:'triangle',f0:f*1.5,dur:.2,vol:.15,t:t+.06,echo:true});},
@@ -880,7 +925,7 @@ function schedule(){
   while(nextT<AC.currentTime+.16){stepMusic(mStep,nextT);mStep=(mStep+1)%64;nextT+=SPB/4;}
 }
 function stepMusic(s,t){
-  if(!AC||muted)return;
+  if(!AC||!musicOn)return;
   const bar=Math.floor(s/16);
   if(s%4===0){const note=BASS[bar]+((s%16===12)?12:0);tone({type:'sawtooth',f0:mtof(note),dur:.24,vol:.3,t,lp:260,lp1:120,dest:musG,att:.004});}
   if(s%16===0)for(const n of PADS[bar])tone({type:'sine',f0:mtof(n),dur:3.4,vol:.045,t,att:.9,dest:musG});
@@ -888,14 +933,40 @@ function stepMusic(s,t){
   if(intensity>=1&&s%8===4)tone({type:'sine',f0:130,f1:42,dur:.12,vol:.22,t,dest:musG});
   if(intensity>=2&&s%4===2)noise({ft:'highpass',f0:7000,dur:.03,vol:.05,t,dest:musG});
 }
+function saveAudioSettings(){
+  LS.set('musicOn',musicOn);LS.set('sfxOn',sfxOn);
+}
+function updateAudioGains(){
+  if(!AC)return;
+  sfxG.gain.setTargetAtTime(sfxOn ? .9 : 0,AC.currentTime,.02);
+  musG.gain.setTargetAtTime(musicOn ? .5 : 0,AC.currentTime,.02);
+}
+function setAudioChannel(channel,enabled){
+  if(channel==='music')musicOn=enabled;else sfxOn=enabled;
+  saveAudioSettings();updateAudioGains();syncAudioControls();
+}
+function toggleMusic(){setAudioChannel('music',!musicOn);}
+function toggleSfx(){setAudioChannel('sfx',!sfxOn);}
 function toggleMute(){
-  muted=!muted;LS.set('muted',muted);
-  if(AC)master.gain.setTargetAtTime(muted?0:1,AC.currentTime,.02);
+  // M is a quick all-sound mute; the two channel toggles remain independent.
+  const enable=!musicOn&&!sfxOn;
+  musicOn=enable;sfxOn=enable;
+  saveAudioSettings();updateAudioGains();syncAudioControls();
+}
+function syncAudioControls(){
+  for(const btn of el.audioToggles){
+    const enabled=btn.dataset.audioToggle==='music'?musicOn:sfxOn;
+    btn.setAttribute('aria-pressed',String(enabled));
+    const state=btn.querySelector('.audio-state');
+    if(state)state.textContent=enabled?'ON':'OFF';
+  }
   syncMuteIcon();
 }
 function syncMuteIcon(){
+  const muted=!musicOn&&!sfxOn;
   el.icoOn.hidden=muted;el.icoOff.hidden=!muted;
-  el.muteBtn.setAttribute('aria-label',muted?'Unmute sound (M)':'Mute sound (M)');
+  el.muteBtn.setAttribute('aria-label',muted?'Unmute all sound (M)':'Mute all sound (M)');
+  el.muteBtn.title=muted?'Unmute all sound (M)':'Mute all sound (M)';
 }
 
 /* ============================== STATE ============================== */
@@ -1805,6 +1876,9 @@ document.addEventListener('visibilitychange',()=>{
 function bindBtn(btn,fn){btn.addEventListener('click',e=>{initAudio();fn();e.currentTarget.blur();});}
 bindBtn(el.startBtn,startRun);
 bindBtn(el.muteBtn,toggleMute);
+for(const btn of el.audioToggles)bindBtn(btn,()=>{
+  if(btn.dataset.audioToggle==='music')toggleMusic();else toggleSfx();
+});
 bindBtn(el.pauseBtn,()=>{if(state==='playing')pauseGame();else if(state==='paused')resumeGame();});
 bindBtn(el.restartBtn,()=>{if(state!=='dying'&&state!=='menu')startRun();});
 bindBtn(el.resumeBtn,resumeGame);
@@ -2682,7 +2756,9 @@ window.addEventListener('resize',resize);
 if(touchMode)document.body.classList.add('touch');
 buildLegend();
 setDiff(selDiff);
-syncMuteIcon();
+// Persist the migrated channel preferences so the old global mute cannot override them.
+saveAudioSettings();
+syncAudioControls();
 el.bestVal.textContent=fmt(best);
 toMenu();
 let last=performance.now();
