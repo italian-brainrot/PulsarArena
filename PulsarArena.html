@@ -65,6 +65,7 @@ body[data-state="menu"] #hud{opacity:0}
 #waveNum{font:700 clamp(15px,2vw,20px) 'Orbitron';letter-spacing:.18em;color:#dfe9ff;text-shadow:0 0 14px rgba(63,140,255,.5)}
 #waveName{font:600 11px 'Rajdhani';letter-spacing:.34em;color:var(--dim);margin-top:2px;white-space:nowrap}
 #hostiles{margin-top:5px;font:700 12px 'Rajdhani';letter-spacing:.16em;color:var(--amber)}
+#spawnPattern{margin-top:4px;font:700 9px 'Rajdhani';letter-spacing:.18em;color:var(--cyan);opacity:.72;white-space:nowrap}
 #bossBar{width:min(460px,44vw);margin:7px auto 0}
 #bossLabel{font:700 10px 'Orbitron';letter-spacing:.32em;color:var(--magenta);text-shadow:0 0 10px rgba(255,46,151,.7)}
 #bossTrack{height:8px;margin-top:4px;border:1px solid rgba(255,46,151,.55);border-radius:4px;background:rgba(255,46,151,.08);overflow:hidden}
@@ -412,6 +413,7 @@ body.touch .kb-hint{display:none}
       <div id="waveNum">WAVE 01</div>
       <div id="waveName">FIRST CONTACT</div>
       <div id="hostiles">0 HOSTILES</div>
+      <div id="spawnPattern">SPAWN · STANDBY</div>
       <div id="bossBar" hidden><div id="bossLabel">WARDEN</div><div id="bossTrack"><div id="bossFill"></div></div></div>
     </div>
     <div class="hud-right">
@@ -590,7 +592,7 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=randi(0,i+1);const t=a
 const cv=$('cv'),ctx=cv.getContext('2d');
 const el={
   scoreVal:$('scoreVal'),multWrap:$('multWrap'),multVal:$('multVal'),comboFill:$('comboFill'),
-  waveNum:$('waveNum'),waveName:$('waveName'),hostiles:$('hostiles'),
+  waveNum:$('waveNum'),waveName:$('waveName'),hostiles:$('hostiles'),spawnPattern:$('spawnPattern'),
   bossBar:$('bossBar'),bossLabel:$('bossLabel'),bossFill:$('bossFill'),
   bestBlock:$('bestBlock'),bestVal:$('bestVal'),
   muteBtn:$('muteBtn'),icoOn:$('icoOn'),icoOff:$('icoOff'),pauseBtn:$('pauseBtn'),restartBtn:$('restartBtn'),
@@ -982,6 +984,7 @@ let diff=DIFFS[selDiff];
 let best=LS.get('best',0),bestWave=LS.get('bestWave',0);
 let score=0,displayScore=0,mult=1,comboKills=0,comboT=0,decayT=1.1,maxMult=1;
 let wave=0,waveActive=false,spawnQ=[],spawnT=0,burstN=0,trickleT=0,bossIdx=0,bossRef=null,bossMax=1;
+let spawnPattern=null,spawnPatternState={},spawnCursor=0,spawnBatch=0;
 let kills=0,shots=0,hits=0,bombsUsed=0,grazes=0,runT=0,rerolls=1,lv={};
 let elitesKilled=0,anomaliesTaken=0,anomPity=0,killPity=0,surge=false,enemyBoost=1;
 let muts=[],weaponMut=null,curAnom=null,helixRot=0;
@@ -1087,18 +1090,66 @@ function makeEnemy(type,x,y){
   if(type==='shield')e.shieldMax=e.shieldHp=Math.ceil(d.shieldHp*hpMul*(e.elite?3:1));
   return e;
 }
-function edgePos(){
-  let x=W/2,y=40;
-  for(let i=0;i<8;i++){
-    const side=randi(0,4),m=30;
-    if(side===0){x=rand(m,W-m);y=m;}
-    else if(side===1){x=rand(m,W-m);y=H-m;}
-    else if(side===2){x=m;y=rand(m,H-m);}
-    else{x=W-m;y=rand(m,H-m);}
-    const dx=x-P.x,dy=y-P.y;
-    if(dx*dx+dy*dy>160*160)break;
+const SPAWN_MARGIN=30;
+function edgePoint(side,t){
+  t=clamp(t,0,1);
+  const x0=SPAWN_MARGIN,x1=W-SPAWN_MARGIN,y0=SPAWN_MARGIN,y1=H-SPAWN_MARGIN;
+  if(side===0)return [lerp(x0,x1,t),y0];
+  if(side===1)return [lerp(x0,x1,t),y1];
+  if(side===2)return [x0,lerp(y0,y1,t)];
+  return [x1,lerp(y0,y1,t)];
+}
+function randomEdgePoint(){return edgePoint(randi(0,4),Math.random());}
+function spawnSafeDistance(){return Math.min(170,Math.min(W,H)*.32);}
+function spawnDistance2(x,y){const dx=x-P.x,dy=y-P.y;return dx*dx+dy*dy;}
+function farthestEdgePoint(){
+  const m=SPAWN_MARGIN;
+  const points=[[m,m],[W-m,m],[m,H-m],[W-m,H-m]];
+  let best=points[0],bestD=-1;
+  for(const p of points){
+    const d=spawnDistance2(p[0],p[1]);
+    if(d>bestD){bestD=d;best=p;}
   }
-  return[x,y];
+  return best;
+}
+function closestEdgePoint(){
+  const m=SPAWN_MARGIN;
+  const candidates=[
+    {d:P.y-m,p:[clamp(P.x,m,W-m),m]},
+    {d:H-m-P.y,p:[clamp(P.x,m,W-m),H-m]},
+    {d:P.x-m,p:[m,clamp(P.y,m,H-m)]},
+    {d:W-m-P.x,p:[W-m,clamp(P.y,m,H-m)]}
+  ];
+  let best=candidates[0];
+  for(let i=1;i<candidates.length;i++)if(candidates[i].d<best.d)best=candidates[i];
+  return best.p;
+}
+function safeEdgePoint(x,y){
+  const m=SPAWN_MARGIN,minD=spawnSafeDistance();
+  x=clamp(x,m,W-m);y=clamp(y,m,H-m);
+  if(spawnDistance2(x,y)>=minD*minD)return [x,y];
+  // If the player has moved onto the preferred edge, find another safe edge
+  // instead of materializing an enemy on top of them.
+  for(let i=0;i<12;i++){
+    const p=randomEdgePoint();
+    if(spawnDistance2(p[0],p[1])>=minD*minD)return p;
+  }
+  return farthestEdgePoint();
+}
+function edgePos(){const p=randomEdgePoint();return safeEdgePoint(p[0],p[1]);}
+function safeSpawnPoint(x,y){
+  const m=SPAWN_MARGIN,minD=spawnSafeDistance();
+  x=clamp(x,m,W-m);y=clamp(y,m,H-m);
+  if(spawnDistance2(x,y)>=minD*minD)return [x,y];
+  // Interior formations (the spiral) can be pushed away from the player while
+  // preserving their general shape. Edge formations use safeEdgePoint instead.
+  const base=spawnDistance2(x,y)>1?Math.atan2(y-P.y,x-P.x):rand(0,TAU);
+  for(let i=0;i<16;i++){
+    const a=base+i*TAU/16;
+    const cx=P.x+Math.cos(a)*minD,cy=P.y+Math.sin(a)*minD;
+    if(cx>=m&&cx<=W-m&&cy>=m&&cy<=H-m&&spawnDistance2(cx,cy)>=minD*minD)return [cx,cy];
+  }
+  return edgePos();
 }
 function spawnEnemy(type,x,y){
   if(enemies.length>2000)return null;
@@ -1385,12 +1436,126 @@ function composeWave(n){
   }
   return shuffle(q);
 }
+
+/* ============================== SPAWN DIRECTOR ============================== */
+// A pattern is chosen for a whole wave, then each spawn burst follows that
+// formation. This keeps a burst readable instead of scattering every enemy.
+const SPAWN_PATTERNS=[
+  {id:'point',name:'SINGLE POINT'},
+  {id:'spiral',name:'SPIRAL'},
+  {id:'nearest',name:'NEAREST EDGE'},
+  {id:'farthest',name:'FARTHEST EDGE'},
+  {id:'line',name:'EDGE LINE'},
+  {id:'pincer',name:'PINCER'},
+  {id:'random',name:'RANDOM EDGE'}
+];
+function beginSpawnPattern(){
+  const previous=spawnPattern?spawnPattern.id:null;
+  const pool=SPAWN_PATTERNS.filter(p=>p.id!==previous);
+  // Avoid repeating the previous formation so consecutive waves feel distinct.
+  spawnPattern=pick(pool);
+  spawnPatternState={};spawnCursor=0;spawnBatch=0;
+  const s=spawnPatternState,id=spawnPattern.id;
+  if(id==='line'){
+    s.lineSide=randi(0,4);s.lineOffset=Math.random();s.lineDir=Math.random()<.5?-1:1;
+  }else if(id==='spiral'){
+    s.spiralAngle=rand(0,TAU);s.spiralDir=Math.random()<.5?-1:1;
+  }else if(id==='pincer'){
+    const topBottom=Math.random()<.5;
+    s.pincerASide=topBottom?0:2;s.pincerBSide=topBottom?1:3;
+    s.pincerOffsetA=Math.random();s.pincerOffsetB=Math.random();
+  }
+  el.spawnPattern.textContent='SPAWN PATTERN // '+spawnPattern.name;
+  el.spawnPattern.title='Current enemy spawn formation';
+}
+function edgeSideAt(x,y){
+  const m=SPAWN_MARGIN;
+  const ds=[Math.abs(y-m),Math.abs(y-(H-m)),Math.abs(x-m),Math.abs(x-(W-m))];
+  let side=0;
+  for(let i=1;i<ds.length;i++)if(ds[i]<ds[side])side=i;
+  return side;
+}
+function spreadEdgePoint(side,p,index,count,spacing){
+  const horizontal=side===0||side===1;
+  const min=SPAWN_MARGIN,max=horizontal?W-SPAWN_MARGIN:H-SPAWN_MARGIN;
+  const center=horizontal?p[0]:p[1];
+  const step=count>1?Math.min(spacing,(max-min)/(count-1)):0;
+  const half=(count-1)*step/2;
+  const c=clamp(center,min+half,max-half);
+  const offset=(index-(count-1)/2)*step;
+  if(horizontal)return [c+offset,p[1]];
+  return [p[0],c+offset];
+}
+function spiralPoint(index){
+  const s=spawnPatternState;
+  // Start outside the safe radius, then wind outward around the player.
+  const minR=spawnSafeDistance()+24,maxR=Math.max(minR+100,Math.min(W,H)*.48);
+  const r=lerp(minR,maxR,(index%24)/23);
+  const a=s.spiralAngle+index*.48*s.spiralDir;
+  return [P.x+Math.cos(a)*r,P.y+Math.sin(a)*r];
+}
+function spawnPositions(count){
+  const pattern=spawnPattern||SPAWN_PATTERNS[0],s=spawnPatternState,id=pattern.id;
+  const raw=[];
+  if(id==='point'&&(!s.anchor||spawnBatch-s.anchorBatch>=3)){
+    // Relocate occasionally so one wave does not become an endless camp spot.
+    s.anchor=edgePos();s.anchorBatch=spawnBatch;
+  }
+  if((id==='nearest'||id==='farthest')&&s.anchorBatch!==spawnBatch){
+    // Re-evaluate as the player moves; each burst has one coherent anchor.
+    s.anchor=id==='nearest'?closestEdgePoint():farthestEdgePoint();
+    s.anchorBatch=spawnBatch;
+  }
+  if(id==='line'&&s.lineBatch!==spawnBatch){
+    const t=((s.lineOffset+spawnBatch*.17*s.lineDir)%1+1)%1;
+    s.lineAnchor=edgePoint(s.lineSide,t);s.lineBatch=spawnBatch;
+  }
+  if(id==='pincer'&&s.pincerBatch!==spawnBatch){
+    // Keep two opposite streams, but drift them along their edges between bursts.
+    const a=((s.pincerOffsetA+spawnBatch*.13)%1+1)%1;
+    const b=((s.pincerOffsetB+spawnBatch*.13)%1+1)%1;
+    s.pincerA=edgePoint(s.pincerASide,a);s.pincerB=edgePoint(s.pincerBSide,b);
+    s.pincerBatch=spawnBatch;
+  }
+  for(let i=0;i<count;i++){
+    const index=spawnCursor+i;
+    let p,side;
+    switch(id){
+      case 'point':{
+        const a=rand(0,TAU),r=rand(0,22);
+        p=[s.anchor[0]+Math.cos(a)*r,s.anchor[1]+Math.sin(a)*r];break;
+      }
+      case 'spiral':
+        p=spiralPoint(index);break;
+      case 'nearest':case 'farthest':
+        side=edgeSideAt(s.anchor[0],s.anchor[1]);
+        p=spreadEdgePoint(side,s.anchor,i,count,18);break;
+      case 'line':
+        p=spreadEdgePoint(s.lineSide,s.lineAnchor,i,count,36);break;
+      case 'pincer':{
+        const first=i%2===0;
+        side=first?s.pincerASide:s.pincerBSide;
+        const anchor=first?s.pincerA:s.pincerB;
+        const sideCount=first?Math.ceil(count/2):Math.floor(count/2);
+        p=spreadEdgePoint(side,anchor,Math.floor(i/2),sideCount,24);break;
+      }
+      case 'random':
+      default:
+        p=randomEdgePoint();break;
+    }
+    raw.push(p);
+  }
+  spawnCursor+=count;
+  return raw.map(p=>id==='spiral'?safeSpawnPoint(p[0],p[1]):safeEdgePoint(p[0],p[1]));
+}
+
 function startWave(n){
   wave=n;waveActive=true;
   P.stabCharges=P.stabPerWave;syncLives();
   grid.impulse(W/2,H/2,420,180);
   surge=n>=3&&Math.random()<.18;
   const bossWave=n%5===0;
+  beginSpawnPattern();
   spawnQ=composeWave(n);
   burstN=0;spawnT=.4;
   if(bossWave){
@@ -1416,12 +1581,14 @@ function updateSpawns(edt){
     if(surge)k*=2;
     if(burstN%4===0)k+=2;
     k=Math.min(k,spawnQ.length,14);
+    const positions=spawnPositions(k);
     for(let i=0;i<k;i++){
       const t=spawnQ.pop();
-      const[x,y]=edgePos();
+      const[x,y]=positions[i];
       if(t==='swarmling')spawnCluster(x,y);
       else spawnEnemy(t,x,y);
     }
+    spawnBatch++;
     let iv=clamp(.55-wave*.02,.1,.55)*diff.spawn;
     if(surge)iv*=.55;
     if(bossRef)iv*=1.7;
@@ -1618,6 +1785,8 @@ function resetWorld(){
   for(const p of PARTS)p.on=false;
   EH.clear();BH.clear();
   bossRef=null;el.bossBar.hidden=true;
+  spawnPattern=null;spawnPatternState={};spawnCursor=0;spawnBatch=0;
+  el.spawnPattern.textContent='SPAWN · STANDBY';
   moveStick=null;aimStick=null;mouseDown=false;
   shakeMag=0;zoomKick=0;flashA=0;cineT=0;cine=1;slowF=1;
   droneT.length=0;droneTgt.length=0;droneRT.length=0;
@@ -2171,7 +2340,7 @@ function updateEnemies(edt){
               e.spawnMinT-=edt;
               if(e.spawnMinT<=0&&enemies.length<1800){
                 e.spawnMinT=6;
-                for(let k=0;k<2;k++){const[x,y]=edgePos();pending.push(makeEnemy('drone',x,y));}
+                for(let k=0;k<2;k++){const[x,y]=spawnPositions(1)[0];pending.push(makeEnemy('drone',x,y));}
               }
             }
           }
