@@ -403,7 +403,7 @@ const bpool=[],ebpool=[];
 const PARTS=[];let partCur=0;const PCAP=Math.max(300,Math.round((COARSE?460:820)*(RM?.6:1)));
 const droneT=[],droneTgt=[],droneRT=[];
 const P={x:0,y:0,vx:0,vy:0,rot:-Math.PI/2,aim:-Math.PI/2,
-  fireRate:8,dmg:1,bullets:1,pierce:0,speed:300,magnet:100,crit:0,critMul:2,
+  fireRate:2,dmg:1,bullets:1,pierce:0,speed:300,magnet:100,crit:0,critMul:2,
   bulletSpeed:720,bulletSize:1,bulletLife:1.5,ricochet:0,homing:0,orbitals:0,drones:0,
   chain:0,detonate:0,frost:0,lifesteal:0,thorns:0,backshot:0,splitshot:0,
   comboWin:5,scoreMul:1,grazeR:30,grazeMul:1,pickLife:1,
@@ -1118,7 +1118,7 @@ function startRun(){
   lv={};score=0;displayScore=0;mult=1;comboKills=0;comboT=0;maxMult=1;
   kills=0;shots=0;hits=0;bombsUsed=0;grazes=0;runT=0;rerolls=1;bossIdx=0;wave=0;
   Object.assign(P,{x:W/2,y:H*.62,vx:0,vy:0,rot:-Math.PI/2,aim:-Math.PI/2,
-    fireRate:8,dmg:1,bullets:1,pierce:0,speed:300,magnet:100,crit:0,critMul:2,
+    fireRate:2,dmg:1,bullets:1,pierce:0,speed:300,magnet:100,crit:0,critMul:2,
     bulletSpeed:720,bulletSize:1,bulletLife:1.5,ricochet:0,homing:0,orbitals:0,drones:0,
     chain:0,detonate:0,frost:0,lifesteal:0,thorns:0,backshot:0,splitshot:0,
     comboWin:5,scoreMul:1,grazeR:30,grazeMul:1,pickLife:1,
