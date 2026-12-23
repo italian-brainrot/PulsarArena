@@ -1167,7 +1167,8 @@ function hitEnemy(e,dmg,kx,ky,crit,depth){
   if(e.dead||e.spawnT>0)return;
   e.hp-=dmg;e.flash=.09;
   const kn=e.type==='bulwark'||e.type==='juggernaut'?.02:.06;
-  e.vx+=(kx||0)*kn;e.vy+=(ky||0)*kn;
+  const bossScale=e.type==='boss'||e.type==='hydra'||e.type==='titan'?.1:1;
+  e.vx+=(kx||0)*kn*bossScale;e.vy+=(ky||0)*kn*bossScale;
   if(e.hp<=0)killEnemy(e,true,false,crit,depth||0);
 }
 function chainZap(x,y,depth){
