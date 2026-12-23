@@ -516,7 +516,7 @@ body.touch .kb-hint{display:none}
       <button id="anomAccept" class="btn-gold">ACCEPT</button>
       <button id="anomDecline" class="btn-ghost">DECLINE · +SCORE</button>
     </div>
-    <p class="hint"><kbd>A</kbd> / <kbd>ENTER</kbd> accept · <kbd>D</kbd> / <kbd>ESC</kbd> decline</p>
+    <p class="hint"><kbd>1</kbd> / <kbd>ENTER</kbd> accept · <kbd>2</kbd> / <kbd>ESC</kbd> decline</p>
   </div>
 </div>
 
@@ -1818,8 +1818,8 @@ window.addEventListener('keydown',e=>{
       else if(code==='KeyR')reroll();
       break;
     case 'anomaly':
-      if(code==='KeyA'||code==='Enter')acceptAnomaly();
-      else if(code==='KeyD'||code==='Escape')declineAnomaly();
+      if(code==='Digit1'||code==='Numpad1'||code==='Enter')acceptAnomaly();
+      else if(code==='Digit2'||code==='Numpad2'||code==='Escape')declineAnomaly();
       break;
     case 'over':
       if(code==='Enter'||code==='KeyR')startRun();
