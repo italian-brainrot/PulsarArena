@@ -32,10 +32,15 @@ src/
       boons/                 immediate effects
     pickups/                 gold-cache definitions
     waves.js                 registry-driven wave composition
+    progression.js           eased early-game enemy and boss scaling
     icons.js                 card icon SVG strings
 ```
 
 The engine is the composition root; ordinary content does not need to be added to `game.js`. Registries are explicit imports so the browser bundle remains deterministic and tests can validate every registered definition without a DOM.
+
+## Progression curve
+
+Early-game scaling uses smoothstep interpolation rather than abrupt multipliers. Enemy threat budget is 1/4 of the original curve on wave 1, 1/2 on wave 10 (the second boss), and back to the original curve on wave 20 (the fourth boss). Boss health follows the same checkpoints by boss number: 1/4 at boss 1, 1/2 at boss 2, and full health at boss 4. Later waves and bosses use the original values, and difficulty modifiers still compose with these multipliers. Edit `src/content/progression.js` to tune the curve.
 
 ## Add an enemy
 

@@ -3,6 +3,7 @@ import {
 } from './utils.js';
 import { C } from './palette.js';
 import { ETYPES } from './content/enemies/index.js';
+import { scaleBossHealth } from './content/progression.js';
 import { PICKS, pickPickup } from './content/pickups/index.js';
 import { UPG } from './content/upgrades/index.js';
 import { rollAnomaly, getShotProfile } from './content/anomalies/index.js';
@@ -505,7 +506,8 @@ function makeEnemy(type,x,y){
     armRot:rand(0,TAU),zoneT:3,stage1:false,stage2:false,bounces:0};
   e.maxHp=e.hp;
   if(d.boss){
-    e.hp=e.maxHp=Math.round((d.hp+60*(bossIdx-1)+wave*8)*diff.bossHp);
+    const baseHp=d.hp+60*(bossIdx-1)+wave*8;
+    e.hp=e.maxHp=scaleBossHealth(baseHp,bossIdx,diff.bossHp);
     e.spawnT=1;
   }
   if(d.bossAdd){e.hp=e.maxHp=Math.max(20,Math.round(bossMax*.22));e.elite=true;}

@@ -1,4 +1,5 @@
 import { pick, shuffle } from "../utils.js";
+import { enemyBudgetMultiplier } from "./progression.js";
 import {
   ENEMY_LIST,
   ENEMY_UNLOCKS,
@@ -59,7 +60,8 @@ export function createWaveDirector() {
 }
 
 export function waveTarget(n, diff) {
-  return Math.round((8 + 5 * n + 1.15 * n * n) * diff.budget);
+  const base = 8 + 5 * n + 1.15 * n * n;
+  return Math.round(base * diff.budget * enemyBudgetMultiplier(n));
 }
 
 export function waveUnitCost(type, n) {

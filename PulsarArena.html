@@ -2063,6 +2063,44 @@ body.touch .kb-hint{display:none}
     BOSS_LIST.map((definition) => [definition.id, definition.boss.name])
   );
 
+  // src/content/progression.js
+  var ENEMY_CURVE = [
+    [1, 0.25],
+    [10, 0.5],
+    [20, 1]
+  ];
+  var BOSS_CURVE = [
+    [1, 0.25],
+    [2, 0.5],
+    [4, 1]
+  ];
+  function smoothstep(t) {
+    return t * t * (3 - 2 * t);
+  }
+  function sampleCurve(value, points) {
+    if (value <= points[0][0]) return points[0][1];
+    for (let i = 1; i < points.length; i++) {
+      const [end, endValue] = points[i];
+      if (value <= end) {
+        const [start, startValue] = points[i - 1];
+        const t = (value - start) / (end - start);
+        return startValue + (endValue - startValue) * smoothstep(t);
+      }
+    }
+    return points[points.length - 1][1];
+  }
+  function enemyBudgetMultiplier(wave) {
+    return sampleCurve(wave, ENEMY_CURVE);
+  }
+  function bossHealthMultiplier(bossIndex) {
+    return sampleCurve(bossIndex, BOSS_CURVE);
+  }
+  function scaleBossHealth(baseHp, bossIndex, difficultyMultiplier = 1) {
+    return Math.round(
+      baseHp * bossHealthMultiplier(bossIndex) * difficultyMultiplier
+    );
+  }
+
   // src/content/pickups/tri.js
   var tri_default = {
     id: "tri",
@@ -2923,7 +2961,8 @@ body.touch .kb-hint{display:none}
     };
   }
   function waveTarget(n, diff) {
-    return Math.round((8 + 5 * n + 1.15 * n * n) * diff.budget);
+    const base = 8 + 5 * n + 1.15 * n * n;
+    return Math.round(base * diff.budget * enemyBudgetMultiplier(n));
   }
   function waveUnitCost(type, n) {
     return type === "swarmling" ? 5 + Math.min(7, Math.floor(n / 2)) : WAVE_TYPE_COST[type] || 1;
@@ -4229,7 +4268,8 @@ body.touch .kb-hint{display:none}
       };
       e.maxHp = e.hp;
       if (d.boss) {
-        e.hp = e.maxHp = Math.round((d.hp + 60 * (bossIdx - 1) + wave * 8) * diff.bossHp);
+        const baseHp = d.hp + 60 * (bossIdx - 1) + wave * 8;
+        e.hp = e.maxHp = scaleBossHealth(baseHp, bossIdx, diff.bossHp);
         e.spawnT = 1;
       }
       if (d.bossAdd) {
