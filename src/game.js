@@ -3,13 +3,13 @@ import {
 } from './utils.js';
 import { C } from './palette.js';
 import { ETYPES } from './content/enemies/index.js';
-import { scaleBossHealth } from './content/progression.js';
+import { scaleBossHealth, scaleEnemyHealth } from './content/progression.js';
 import { PICKS, pickPickup } from './content/pickups/index.js';
 import { UPG } from './content/upgrades/index.js';
 import { rollAnomaly, getShotProfile } from './content/anomalies/index.js';
 import {
   BOSS_NAMES, bossTypeFor, waveName, createWaveDirector,
-  composeWave as composeWaveFromContent
+  composeWave as composeWaveFromContent, clusterSize
 } from './content/waves.js';
 
 (function(){
@@ -404,7 +404,7 @@ const bpool=[],ebpool=[];
 const PARTS=[];let partCur=0;const PCAP=Math.max(300,Math.round((COARSE?460:820)*(RM?.6:1)));
 const droneT=[],droneTgt=[],droneRT=[];
 const P={x:0,y:0,vx:0,vy:0,rot:-Math.PI/2,aim:-Math.PI/2,
-  fireRate:2,dmg:1,bullets:1,pierce:0,speed:300,magnet:100,crit:0,critMul:2,
+  fireRate:6,dmg:1,bullets:1,pierce:0,speed:300,magnet:100,crit:0,critMul:2,
   bulletSpeed:720,bulletSize:1,bulletLife:1.5,ricochet:0,homing:0,orbitals:0,drones:0,
   chain:0,detonate:0,frost:0,lifesteal:0,thorns:0,backshot:0,splitshot:0,
   comboWin:5,scoreMul:1,grazeR:30,grazeMul:1,pickLife:1,
@@ -499,7 +499,7 @@ function makeEnemy(type,x,y){
   const d=ETYPES[type];
   const scale=(1+Math.min(1.1,wave*.045))*enemyBoost;
   const hpMul=1+wave*.10;
-  const e={id:eid++,type,x,y,vx:0,vy:0,r:d.r,hp:Math.ceil(d.hp*hpMul),maxHp:0,shieldHp:0,shieldMax:0,score:d.score,color:d.color,
+  const e={id:eid++,type,x,y,vx:0,vy:0,r:d.r,hp:scaleEnemyHealth(d.hp,wave,d.oneShot),maxHp:0,shieldHp:0,shieldMax:0,score:d.score,color:d.color,
     speed:d.speed*scale*diff.speed,rot:rand(0,TAU),t:rand(0,9),phase:rand(0,TAU),
     spawnT:.35,flash:0,dead:false,elite:false,ds:'aim',st:rand(.3,.6),fireT:rand(.7,1.4),
     atkT:2.2,atk2T:1.8,spawnMinT:5,phT:rand(1.4,2.4),lockA:0,frost:0,bladeCd:0,trailT:0,
@@ -511,10 +511,10 @@ function makeEnemy(type,x,y){
     e.spawnT=1;
   }
   if(d.bossAdd){e.hp=e.maxHp=Math.max(20,Math.round(bossMax*.22));e.elite=true;}
-  if(!e.elite&&wave>=5&&!d.boss&&!d.bossAdd&&Math.random()<(surge?.25:.12)){
+  if(!e.elite&&!d.oneShot&&wave>=5&&!d.boss&&!d.bossAdd&&Math.random()<(surge?.25:.12)){
     e.elite=true;e.hp=e.maxHp=e.hp*3;e.r*=1.3;e.score*=4;e.speed*=.9;
   }
-  if(d.shieldHp)e.shieldMax=e.shieldHp=Math.ceil(d.shieldHp*hpMul*(e.elite?3:1));
+  if(d.shieldHp&&!d.oneShot)e.shieldMax=e.shieldHp=Math.ceil(d.shieldHp*hpMul*(e.elite?3:1));
   return e;
 }
 const SPAWN_MARGIN=30;
@@ -590,8 +590,8 @@ function spawnEnemy(type,x,y){
   }
   return e;
 }
-function spawnCluster(x,y,type='swarmling'){
-  const n=5+Math.min(7,Math.floor(wave/2));
+function spawnCluster(x,y,type='swarmling',count=clusterSize(type,wave)){
+  const n=count;
   for(let i=0;i<n;i++){
     if(enemies.length+pending.length>2000)break;
     const e=makeEnemy(type,clamp(x+rand(-34,34),12,W-12),clamp(y+rand(-34,34),12,H-12));
@@ -746,7 +746,11 @@ function bossDeath(e){
       S.boom(.8);addShake(6);
     });
   }
-  for(const o of enemies)if(!o.dead&&!ETYPES[o.type].boss&&!ETYPES[o.type].bossAdd)killEnemy(o,true,true);
+  // A boss kill ends the encounter, rather than leaving an escort queue or
+  // pending minions to make the player wait for another cleanup wave.
+  spawnQ.length=0;
+  pending.length=0;
+  for(const o of enemies)if(!o.dead&&!ETYPES[o.type].boss)killEnemy(o,true,true);
   P.bombs=Math.min(P.bombMax,P.bombs+1);
   rerolls=Math.min(3,rerolls+1);
   spawnPickup(e.x-34,e.y);spawnPickup(e.x+34,e.y);
@@ -944,7 +948,7 @@ function startWave(n){
   const bossWave=n%5===0;
   spawnQ=composeWave(n);
   beginSpawnPattern();
-  burstN=0;spawnT=.4;
+  burstN=0;spawnT=.25;
   if(bossWave){
     bossIdx=n/5;
     const bt=bossTypeFor(n);
@@ -966,6 +970,9 @@ function updateSpawns(edt){
   if(spawnT<=0){
     burstN++;
     let k=Math.min(10,1+Math.floor(wave/3));
+    // Small opening waves arrive in a few readable bursts instead of making
+    // the player wait for one enemy at a time between shots.
+    if(wave<5)k=Math.min(4,spawnQ.length);
     if(surge)k*=2;
     if(burstN%4===0)k+=2;
     k=Math.min(k,spawnQ.length,14);
@@ -973,11 +980,12 @@ function updateSpawns(edt){
     for(let i=0;i<k;i++){
       const t=spawnQ.pop();
       const[x,y]=positions[i];
-      if(ETYPES[t].cluster)spawnCluster(x,y,t);
+      if(clusterSize(t,wave)>1)spawnCluster(x,y,t);
       else spawnEnemy(t,x,y);
     }
     spawnBatch++;
     let iv=clamp(.55-wave*.02,.1,.55)*diff.spawn;
+    if(wave<5)iv*=.65;
     if(surge)iv*=.55;
     if(bossRef)iv*=1.7;
     spawnT=iv;
@@ -1120,7 +1128,7 @@ function startRun(){
   lv={};score=0;displayScore=0;mult=1;comboKills=0;comboT=0;maxMult=1;
   kills=0;shots=0;hits=0;bombsUsed=0;grazes=0;runT=0;rerolls=1;bossIdx=0;wave=0;
   Object.assign(P,{x:W/2,y:H*.62,vx:0,vy:0,rot:-Math.PI/2,aim:-Math.PI/2,
-    fireRate:2,dmg:1,bullets:1,pierce:0,speed:300,magnet:100,crit:0,critMul:2,
+    fireRate:6,dmg:1,bullets:1,pierce:0,speed:300,magnet:100,crit:0,critMul:2,
     bulletSpeed:720,bulletSize:1,bulletLife:1.5,ricochet:0,homing:0,orbitals:0,drones:0,
     chain:0,detonate:0,frost:0,lifesteal:0,thorns:0,backshot:0,splitshot:0,
     comboWin:5,scoreMul:1,grazeR:30,grazeMul:1,pickLife:1,

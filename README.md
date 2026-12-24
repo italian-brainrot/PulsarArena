@@ -42,6 +42,8 @@ The engine is the composition root; ordinary content does not need to be added t
 
 Early-game scaling uses smoothstep interpolation rather than abrupt multipliers. Enemy threat budget is 1/4 of the original curve on wave 1, 1/2 on wave 10 (the second boss), and back to the original curve on wave 20 (the fourth boss). Boss health follows the same checkpoints by boss number: 1/4 at boss 1, 1/2 at boss 2, and full health at boss 4. Later waves and bosses use the original values, and difficulty modifiers still compose with these multipliers. Edit `src/content/progression.js` to tune the curve.
 
+The wave director opens with Spark and Mote, two fragile enemies whose health remains at one for the whole run. Wave 1 contains only those enemies. Their share then eases down to 15% by the fourth boss while normal enemies become the majority; they remain in ordinary and boss support waves for variety. After wave 20, their cluster metadata lets them arrive in four-enemy swarms, with larger fragile shares in swarm-themed waves. The opening also uses faster starting fire and larger early spawn bursts to reduce downtime.
+
 ## Add an enemy
 
 1. Copy `src/content/enemies/template.js` to `src/content/enemies/your-enemy.js`.
@@ -61,6 +63,8 @@ wave: {
 ```
 
 Those fields automatically feed `ENEMY_UNLOCKS`, wave weights/costs, and focus pools. Use `wave: { spawnable: false }` for minions or boss adds that should only be created by another enemy. A boss can additionally define `boss: { name: 'BOSS NAME', order: 4 }` and `collision: 'heavy'`.
+
+Set `oneShot: true` on a fragile enemy to keep its health at one regardless of wave scaling or elite rolls. For delayed swarm behavior, use `cluster: true`, `clusterAfter: 21`, and a positive `clusterSize`; before that wave it spawns normally, and afterwards each director entry becomes that many enemies. Cluster size and cost are shared by the wave director and engine.
 
 Enemy modules may include:
 

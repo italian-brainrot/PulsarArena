@@ -1,6 +1,8 @@
 // Enemy definitions own their stats, sprite shape, wave metadata, and optional hooks.
 import drone from "./drone.js";
 import swarmling from "./swarmling.js";
+import spark from "./spark.js";
+import mote from "./mote.js";
 import weaver from "./weaver.js";
 import dart from "./dart.js";
 import splitter from "./splitter.js";
@@ -25,6 +27,8 @@ import titan from "./titan.js";
 export const ENEMY_LIST = [
   drone,
   swarmling,
+  spark,
+  mote,
   weaver,
   dart,
   splitter,

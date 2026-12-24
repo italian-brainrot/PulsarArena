@@ -4,6 +4,7 @@ import {
   bossHealthMultiplier,
   enemyBudgetMultiplier,
   scaleBossHealth,
+  scaleEnemyHealth,
 } from "../src/content/progression.js";
 import { waveTarget } from "../src/content/waves.js";
 
@@ -54,6 +55,13 @@ test("progression curves ease between checkpoints and then hold the current curv
     assert.ok(current >= previousBoss, `boss curve decreased at boss ${boss}`);
     previousBoss = current;
   }
+});
+
+test("one-shot enemies ignore the normal health scaling", () => {
+  assert.equal(scaleEnemyHealth(1, 1, true), 1);
+  assert.equal(scaleEnemyHealth(1, 20, true), 1);
+  assert.equal(scaleEnemyHealth(1, 100, true), 1);
+  assert.equal(scaleEnemyHealth(1, 20, false), 3);
 });
 
 test("difficulty multipliers compose with the early-game curve", () => {

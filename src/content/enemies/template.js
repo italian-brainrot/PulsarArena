@@ -17,6 +17,10 @@ export default {
     focuses: ["swarm"], // Must match an id in content/waves.js.
   },
 
+  // Optional combat/spawn metadata:
+  // oneShot: true, // Ignore wave health scaling and elite health rolls.
+  // cluster: true, clusterAfter: 21, clusterSize: 4,
+
   // Optional: omit update() for the engine's default chase behavior.
   // g contains engine services; f contains shared movement/frame values.
   update(e, dt, g, f) {

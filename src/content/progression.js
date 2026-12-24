@@ -38,6 +38,12 @@ export function enemyBudgetMultiplier(wave) {
   return sampleCurve(wave, ENEMY_CURVE);
 }
 
+// Most enemies gain health as a run progresses. One-shot enemies opt out so
+// their defining behavior remains true for the entire run.
+export function scaleEnemyHealth(baseHp, wave, oneShot = false) {
+  return oneShot ? 1 : Math.ceil(baseHp * (1 + wave * 0.1));
+}
+
 // Multiplier for boss health, indexed by boss number rather than wave number.
 export function bossHealthMultiplier(bossIndex) {
   return sampleCurve(bossIndex, BOSS_CURVE);

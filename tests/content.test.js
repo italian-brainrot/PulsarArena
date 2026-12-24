@@ -142,6 +142,20 @@ test("wave metadata and derived registries stay in sync", () => {
   assert.equal(UPG.find((upgrade) => upgrade.id === "rate").apply, rate.apply);
 });
 
+test("fragile enemies are one-shot and can become later swarms", () => {
+  const fragile = ENEMY_LIST.filter((enemy) => enemy.oneShot);
+  assert.ok(fragile.length >= 2);
+  for (const enemy of fragile) {
+    assert.equal(enemy.hp, 1, `${enemy.id} must start with one health`);
+    assert.equal(enemy.wave.unlock, 1, `${enemy.id} belongs in the opening`);
+    assert.ok(
+      enemy.clusterAfter > 20,
+      `${enemy.id} clusters in the later game`,
+    );
+    assert.ok(enemy.clusterSize > 1, `${enemy.id} needs a swarm size`);
+  }
+});
+
 test("content hooks use the explicit context API", () => {
   const player = {
     fireRate: 8,
